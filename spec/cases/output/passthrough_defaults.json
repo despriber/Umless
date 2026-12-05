@@ -1,0 +1,8 @@
+{
+  "name": "passthrough_defaults",
+  "input": "嗯，我们明天下午三点开会。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": false,
+  "expected": "嗯，我们明天下午三点开会。"
+}

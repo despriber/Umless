@@ -22,6 +22,7 @@ from .config import Config, config_path, data_dir, load, save_patch
 from .db import DB, Utterance, now_iso
 from .i18n import t
 from .llm import Polisher
+from .textfix import format_output
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +46,16 @@ class Pipeline:
     def __init__(self, cfg: Config, engine: asr.ASREngine | None = None) -> None:
         self.cfg = cfg
         self.engine = engine or asr.create(cfg.asr, lambda: cfg.glossary)
-        self.polisher = Polisher(cfg.llm, cfg.glossary) if cfg.llm.enabled else None
+        self.polisher = (
+            Polisher(
+                cfg.llm,
+                cfg.glossary,
+                chinese_script=cfg.polish.chinese_script,
+                arabic_numerals=cfg.polish.arabic_numerals,
+            )
+            if cfg.llm.enabled
+            else None
+        )
 
     def process(
         self,
@@ -71,12 +81,23 @@ class Pipeline:
                 error = f"LLM 润色失败：{e}"
                 log.warning(error)
             llm_ms = int((time.perf_counter() - t0) * 1000)
-        return Result(raw, polished, polished or raw, asr_ms, llm_ms, error)
+        out = (
+            polished
+            if polished is not None
+            else format_output(
+                raw,
+                glossary=self.cfg.glossary,
+                chinese_script=self.cfg.polish.chinese_script,
+                arabic_numerals=self.cfg.polish.arabic_numerals,
+            )
+        )
+        return Result(raw, polished, out, asr_ms, llm_ms, error)
 
 
 def _asr_key(cfg: Config) -> tuple:
     a = cfg.asr
-    return (a.engine, str(a.models_path), a.num_threads, a.openai.base_url, a.openai.api_key, a.openai.model)
+    hw = tuple(cfg.glossary) if a.engine == "qwen3_asr" else ()
+    return (a.engine, str(a.models_path), a.num_threads, a.openai.base_url, a.openai.api_key, a.openai.model, hw)
 
 
 class App:

@@ -135,6 +135,9 @@ METRICS_CASES = [
     m("long_meeting_restructure", LONG_RAW, LONG_RESTRUCTURE, 75.0),
     m("long_meeting_no_polish", LONG_RAW, None, 75.0),
     m("long_mixed_tech", LONG_MIXED_RAW, LONG_MIXED_POLISHED, 58.6),
+    # ---- 繁简混说与繁体输出 ----
+    m("traditional_fillers_and_correction", "嗯，我覺得這個方案其實還可以，不對，應該是明天下午再討論。", "我覺得這個方案其實還可以，明天下午再討論。", 5.5),
+    m("simplified_raw_traditional_polished", "嗯，那个我觉得这个方案其实挺好的，然后明天开会。", "我覺得這個方案其實挺好的，明天開會。", 4.8),
 ]
 
 
@@ -417,6 +420,12 @@ PROMPT_CASES = [
      {"raw_text": "第一点是预算\n第二点是人手", "glossary": [], "scene": "document", "intensity": "restructure"}),
     ("polish_unknown_scene_intensity_fallback", "build_messages",
      {"raw_text": "好的", "glossary": [], "scene": "unknown_scene", "intensity": "xyz"}),
+    ("polish_traditional_and_arabic", "build_messages",
+     {"raw_text": "嗯，我们准备了三个方案，在磁表里测试一下", "glossary": ["詞表", "CLOUD COD -> Claude Code"],
+      "scene": "default", "intensity": "moderate", "chinese_script": "traditional", "arabic_numerals": True}),
+    ("polish_simplified_only", "build_messages",
+     {"raw_text": "我覺得這個方案不錯", "glossary": [], "scene": "chat", "intensity": "faithful",
+      "chinese_script": "simplified", "arabic_numerals": False}),
     ("diagnosis_zh_full", "build_diagnosis_messages",
      {"date": "2026-03-10", "utterances": DIAG_UTTS, "stats": DIAG_STATS, "lexicon": ["嗯", "然后", "就是"],
       "glossary": ["Claude Code", "GitHub"], "active_habits": ["减少「就是」"], "lang": "zh"}),
@@ -506,6 +515,45 @@ def asr_case(name, text, glossary) -> dict:
     return {"name": name, "input": text, "glossary": glossary, "expected": out}
 
 
+# ================================================================ 输出格式化样例（textfix.format_output）
+
+OUTPUT_CASES = [
+    ("passthrough_defaults", "嗯，我们明天下午三点开会。", [], "auto", False),
+    ("traditional_disambiguation", "皇后在后面理发，发现头发很干净，干部在吃饼干。", [], "traditional", False),
+    ("traditional_tech_terms", "设置固定的提示词限制输出总是繁体中文，词表纠错更稳定。", [], "traditional", False),
+    ("simplified_from_traditional", "系統裡的關係表和手錶都在這裡，距離十公里。", [], "simplified", False),
+    ("numerals_sequence_and_quantities", "密码是一二三四五六，准备了三个方案，共二十五页，预算两万五千元。", [], "auto", True),
+    ("numerals_percent_and_decimal", "基线准确率是百分之七十二，优化后达到百分之九十八点五，提升了三点五倍。", [], "auto", True),
+    ("numerals_dates_and_clock", "二零二六年十月十二日下午三点半在三楼三零二室开会，下周三再复盘。", [], "auto", True),
+    ("numerals_preserve_idioms", "我们一定要一起去统一一下这个零散的方案，万一有问题一般也能一直改。", [], "auto", True),
+    ("numerals_preserve_approximates_and_fixed", "大概两三天出结果，挑三四个重点，第一时间交给第三方，看一看行不行，十分感谢。", [], "auto", True),
+    ("glossary_en_split_and_fuzzy", "我在 get hub 上看派 torch，并用 CLOUD COD 写 NODE JS。", ["GitHub", "PyTorch", "Claude Code", "Node.js"], "auto", False),
+    ("glossary_zh_homophone_and_fuzzy", "通意千问的密等性和路棒性不错，题示词和磁表也调好了。", ["通义千问", "幂等性", "鲁棒性", "提示词", "词表"], "auto", False),
+    ("glossary_no_false_positive_common_words", "这是事实，我们全力以赴试试看，不是公式问题。", ["浙师", "权立", "时事", "攻势"], "auto", False),
+    ("glossary_explicit_alias", "今天把克劳德和派森环境配好了。", ["克劳德 -> Claude", "派森 => Python"], "auto", False),
+    ("combined_traditional_numerals_glossary", "嗯，我在 get hub 下载了三个模型，磁表准确率百分之九十五点六，台积电也在用。", ["GitHub", "詞表", "台積電"], "traditional", True),
+    ("numerals_versions_and_ip", "当前版本是零点三点一，Python 三点十二点一，本机地址一二七点零点零点一。", [], "auto", True),
+    ("numerals_large_and_shorthand", "总预算两亿五千万，先拨十二万五，设备三千二百五，共二十一个人，五月一日交付。", [], "auto", True),
+    ("numerals_fractions_and_idioms", "其中三分之一通过率是百分之一百，股价一度波动，他一本正经地一个个核对下一个模块，不胡说八道。", [], "auto", True),
+    ("glossary_traditional_variants_and_alias", "我们在台北和启德机场测试雨音十别，磁表以及维斯 code 都正常，为 chat 场景买 SQL 教程。",
+     ["台北", "啓德機場", "語音識別", "詞表 -> 術語表", "VS Code", "WeChat", "MySQL"], "traditional", False),
+]
+
+
+def output_case(name, text, glossary, chinese_script, arabic_numerals) -> dict:
+    out = textfix.format_output(text, glossary=glossary, chinese_script=chinese_script, arabic_numerals=arabic_numerals)
+    again = textfix.format_output(out, glossary=glossary, chinese_script=chinese_script, arabic_numerals=arabic_numerals)
+    assert again == out, f"{name}：format_output 不幂等: {out!r} != {again!r}"
+    return {
+        "name": name,
+        "input": text,
+        "glossary": glossary,
+        "chinese_script": chinese_script,
+        "arabic_numerals": arabic_numerals,
+        "expected": out,
+    }
+
+
 # ================================================================ 输出
 
 
@@ -526,10 +574,13 @@ def build_all() -> dict[str, bytes]:
     assert len({c[0] for c in ASR_CASES}) == len(ASR_CASES), "样例重名"
     for c in ASR_CASES:
         out[f"asr/{c[0]}.json"] = _dump(asr_case(*c))
+    assert len({c[0] for c in OUTPUT_CASES}) == len(OUTPUT_CASES), "样例重名"
+    for c in OUTPUT_CASES:
+        out[f"output/{c[0]}.json"] = _dump(output_case(*c))
     return out
 
 
-SUBDIRS = ("metrics", "scores", "prompts", "asr")
+SUBDIRS = ("metrics", "scores", "prompts", "asr", "output")
 
 
 def existing() -> dict[str, bytes]:
@@ -559,7 +610,7 @@ def main() -> int:
     counts = {sub: sum(1 for k in new if k.startswith(sub + "/")) for sub in SUBDIRS}
     n_scores = sum(len(d["cases"]) for d in score_files().values())
     print(f"已生成：指标 {counts['metrics']} 个，评分 {counts['scores']} 个文件 / {n_scores} 条，提示词 {counts['prompts']} 个，"
-          f"识别后处理 {counts['asr']} 个")
+          f"识别后处理 {counts['asr']} 个，输出格式化 {counts['output']} 个")
     return 0
 
 

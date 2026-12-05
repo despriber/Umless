@@ -1,0 +1,8 @@
+{
+  "name": "numerals_percent_and_decimal",
+  "input": "基线准确率是百分之七十二，优化后达到百分之九十八点五，提升了三点五倍。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "基线准确率是72%，优化后达到98.5%，提升了3.5倍。"
+}

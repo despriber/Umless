@@ -1,0 +1,8 @@
+{
+  "name": "traditional_tech_terms",
+  "input": "设置固定的提示词限制输出总是繁体中文，词表纠错更稳定。",
+  "glossary": [],
+  "chinese_script": "traditional",
+  "arabic_numerals": false,
+  "expected": "設置固定的提示詞限制輸出總是繁體中文，詞表糾錯更穩定。"
+}

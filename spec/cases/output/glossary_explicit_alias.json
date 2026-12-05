@@ -1,0 +1,11 @@
+{
+  "name": "glossary_explicit_alias",
+  "input": "今天把克劳德和派森环境配好了。",
+  "glossary": [
+    "克劳德 -> Claude",
+    "派森 => Python"
+  ],
+  "chinese_script": "auto",
+  "arabic_numerals": false,
+  "expected": "今天把Claude和Python环境配好了。"
+}

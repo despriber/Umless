@@ -34,6 +34,26 @@ def _no_glossary() -> list[str]:
     return []
 
 
+def _hotwords_str(glossary: Glossary) -> str:
+    """提取术语表中的目标写法拼成热词串（供支持 hotwords 的本地引擎使用）。"""
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in glossary():
+        s = (item or "").strip()
+        if not s:
+            continue
+        for sep in ("->", "=>"):
+            if sep in s:
+                _, right = s.split(sep, 1)
+                if right.strip():
+                    s = right.strip()
+                break
+        if s not in seen:
+            seen.add(s)
+            out.append(s)
+    return ",".join(out)
+
+
 def _post(name: str, text: str, glossary: Glossary) -> str:
     """SenseVoice（本地或云端同名模型）输出的英文全大写，修正大小写；其他引擎原样返回。"""
     return fix_case(text, glossary()) if "sensevoice" in name.lower() else text
@@ -97,6 +117,7 @@ def create(cfg: ASRConfig, glossary: Glossary = _no_glossary) -> ASREngine:
             use_itn=True,
         )
     else:
+        hw = _hotwords_str(glossary)
         recognizer = sherpa_onnx.OfflineRecognizer.from_qwen3_asr(
             conv_frontend=str(d / "conv_frontend.onnx"),
             encoder=str(d / "encoder.int8.onnx"),
@@ -105,6 +126,7 @@ def create(cfg: ASRConfig, glossary: Glossary = _no_glossary) -> ASREngine:
             num_threads=cfg.num_threads,
             max_total_len=1536,
             max_new_tokens=768,
+            **({"hotwords": hw} if hw else {}),
         )
     log.info("ASR %s 加载完成，用时 %.1fs", cfg.engine, time.perf_counter() - t0)
     return SherpaEngine(cfg.engine, recognizer, glossary)

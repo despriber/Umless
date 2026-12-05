@@ -16,6 +16,7 @@
 |---|---|
 | 场景 scene | `chat` 聊天 · `document` 文档 · `code` 代码 · `email` 邮件 · `default` 默认 |
 | 润色强度 intensity | `faithful` 忠实 · `moderate` 适度 · `restructure` 重构 |
+| 中文简繁 chinese_script | `auto` 保持原样 · `simplified` 简体中文 · `traditional` 繁體中文 |
 | 热键 hotkey | 单个键 `caps_lock` · `right_ctrl` · `f8` · `pause` …，或组合键 `ctrl+space` · `alt+q` · `ctrl+shift+f1`（修饰键 ctrl / alt / shift / win 在前，主键在后；未命名的键写作 `vk_0xNN`）。单独的字母、数字、空格等打字键必须配合修饰键。保存时规范化为小写、修饰键按 ctrl → alt → shift → win 排序 |
 | ASR 引擎 | `sensevoice` · `qwen3_asr` · `openai` |
 | 习惯类型 kind | `word`（某口癖词密度）· `repeat` · `correction` · `logic` · `clarity` |
@@ -232,7 +233,7 @@
     "asr": {"engine": "sensevoice", "num_threads": 4,
             "openai": {"base_url": "…", "api_key": "…", "model": "…"}},
     "llm": {"enabled": true, "base_url": "…", "api_key": "…", "model": "…", "temperature": 0.2, "timeout_s": 20},
-    "polish": {"intensity": "moderate"},
+    "polish": {"intensity": "moderate", "chinese_script": "auto", "arabic_numerals": false},
     "scenes": {"enabled": true,
                "intensity": {"chat": "", "document": "restructure", "code": "", "email": "restructure", "default": ""},
                "rules": [{"app": "WeChat.exe", "scene": "chat"}]},
@@ -253,6 +254,7 @@
 - `audio.beep` 为提示音总开关；`audio.sounds` 每个事件的值为预设 id、`.wav` 绝对路径，或空串（该事件不播放）。
 - `output.restore_clipboard`：粘贴后是否把剪贴板恢复成原内容。默认 `false`，即无论有没有点中输入框，识别结果都留在剪贴板里，可以随时 Ctrl+V。界面上显示为反向的开关"结果保留在剪贴板"。
 - `scenes.intensity` 中的空串表示"跟随全局"；`retention_days=0` 表示永久保留；`coach.model` 为空表示与润色相同。
+- `polish.chinese_script`：`auto`（默认，不强制转换）· `simplified`（统一输出简体中文）· `traditional`（统一输出繁體中文）；`polish.arabic_numerals`（默认 `false`）：是否优先将口语数量、序号与连续报数转为阿拉伯数字（保留成语和固定词语）。这两项与 `glossary.terms` 术语纠错在开启润色、关闭润色或润色失败退回原文时都会生效，两端都有。
 - `update`：见第 8 节「更新」。界面只显示 `auto_check`（关于页「自动检查更新」开关）；`skipped_version`（由 `skip_update` 写入）与 `manifest_url`（覆盖清单地址，测试 / 镜像用）不在界面上显示。两端都有这一节。
 - `network`：下载源，识别模型下载与应用更新共用，只影响 `https://github.com/` 上的地址（规则见 `spec/update.md` 第 2 节）。两端都有这一节。
   - `download_source`：`auto`（默认，先试上次成功的源，没有记录时先走镜像，失败换另一个）· `github`（只直连）· `mirror`（只走镜像）。

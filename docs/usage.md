@@ -26,11 +26,11 @@
 - `[output] mode`：`paste` 自动粘贴 / `clipboard` 只复制；默认保留最新结果在剪贴板，即使没有选中输入框
 - `[app] language`：`auto` 跟随 Windows 显示语言 / `zh` 简体中文 / `en` English；切换立即生效
 - `[audio] beep`：提示音总开关；`volume` 为 0–100，`sounds` 分别设置开始、停止、完成、错误事件，支持预设音、静音和本地 WAV 文件
-- `[polish] intensity`：润色强度，`faithful` / `moderate`（默认）/ `restructure`
+- `[polish] intensity`：润色强度，`faithful` / `moderate`（默认）/ `restructure`；`chinese_script`：中文简繁，`auto`（保持原样）/ `simplified`（简体）/ `traditional`（繁體）；`arabic_numerals`：优先输出阿拉伯数字（默认 `false`）
 - `[scenes]`：按应用切换场景风格，各场景可单独设置强度
 - `[coach]`：表达教练开关、每日自动诊断、诊断用的模型
 - `[privacy]`：暂停记录、应用黑名单（默认含密码管理器）、记录保留天数
-- `[glossary] terms`：常用专有名词，帮助纠正识别错误
+- `[glossary] terms`：常用专有名词，自动纠正同音、近音、中英混杂谐音与拼写错误（也支持 `"错词 -> 正词"` 显式写法）
 
 ## 命令行
 

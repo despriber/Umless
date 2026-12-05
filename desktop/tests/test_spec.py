@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from umless import coach, metrics, practice, prompts, textfix
+from umless import coach, config, metrics, practice, prompts, textfix
 
 SPEC = Path(__file__).resolve().parents[2] / "spec"
 pytestmark = pytest.mark.skipif(not SPEC.is_dir(), reason="没有 spec/ 目录（不在仓库中运行）")
@@ -18,6 +18,9 @@ PROMPT_FILES = {
     "polish_base.txt": prompts.POLISH_BASE,
     **{f"intensity_{k}.txt": v for k, v in prompts.INTENSITY_RULES.items()},
     **{f"scene_{k}.txt": v for k, v in prompts.SCENE_STYLES.items()},
+    **{f"script_{k}.txt": v for k, v in prompts.SCRIPT_RULES.items()},
+    "numerals_arabic.txt": prompts.NUMERALS_ARABIC,
+    "glossary_rule.txt": prompts.GLOSSARY_RULE,
     "diagnosis_system.txt": prompts.DIAGNOSIS_SYSTEM,
     "diagnosis_en.txt": prompts.DIAGNOSIS_EN,
     "topics_system.txt": prompts.TOPICS_SYSTEM,
@@ -56,6 +59,10 @@ def test_prompt_dir_has_no_unknown_files():
 def test_fallback_topics():
     data = _json(SPEC / "practice_fallback_topics.json")
     assert data == {"zh": practice.FALLBACK_TOPICS, "en": practice.FALLBACK_TOPICS_EN}
+
+
+def test_zh_data_matches_python_package():
+    assert (SPEC / "zh_data.json").read_bytes() == (config.PACKAGE_DIR / "zh_data.json").read_bytes()
 
 
 # ================================================================ 常量
@@ -215,3 +222,25 @@ def test_asr_case(path):
     got = textfix.fix_case(c["input"], c["glossary"])
     assert got == c["expected"]
     assert textfix.fix_case(got, c["glossary"]) == got  # 幂等
+
+
+@pytest.mark.parametrize("path", _cases("output"), ids=lambda p: p.stem)
+def test_output_case(path):
+    c = _json(path)
+    assert c["name"] == path.stem
+    got = textfix.format_output(
+        c["input"],
+        glossary=c["glossary"],
+        chinese_script=c["chinese_script"],
+        arabic_numerals=c["arabic_numerals"],
+    )
+    assert got == c["expected"]
+    assert (
+        textfix.format_output(
+            got,
+            glossary=c["glossary"],
+            chinese_script=c["chinese_script"],
+            arabic_numerals=c["arabic_numerals"],
+        )
+        == got
+    )  # 幂等

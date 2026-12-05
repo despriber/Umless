@@ -1,0 +1,8 @@
+{
+  "name": "numerals_versions_and_ip",
+  "input": "当前版本是零点三点一，Python 三点十二点一，本机地址一二七点零点零点一。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "当前版本是0.3.1，Python 3.12.1，本机地址127.0.0.1。"
+}

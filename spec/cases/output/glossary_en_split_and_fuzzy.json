@@ -1,0 +1,13 @@
+{
+  "name": "glossary_en_split_and_fuzzy",
+  "input": "我在 get hub 上看派 torch，并用 CLOUD COD 写 NODE JS。",
+  "glossary": [
+    "GitHub",
+    "PyTorch",
+    "Claude Code",
+    "Node.js"
+  ],
+  "chinese_script": "auto",
+  "arabic_numerals": false,
+  "expected": "我在 GitHub 上看PyTorch，并用 Claude Code 写 Node.js。"
+}

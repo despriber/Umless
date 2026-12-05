@@ -96,9 +96,13 @@ def run_pyinstaller() -> None:
 
 
 def check_bundle() -> None:
-    """打包结果里必须有全部界面文件：缺任何一个被 import 的 js，整个主窗口都会是空白。"""
+    """打包结果里必须有全部界面文件与核心词库数据：缺任何一个被 import 的 js，整个主窗口都会是空白。"""
+    pkg_dst = DIST / "Umless" / "_internal" / "umless"
+    for data_file in ("config.example.toml", "zh_data.json"):
+        if not (pkg_dst / data_file).is_file():
+            sys.exit(f"打包结果缺少资源文件：{data_file}")
     src = DESKTOP / "umless" / "ui" / "web"
-    dst = DIST / "Umless" / "_internal" / "umless" / "ui" / "web"
+    dst = pkg_dst / "ui" / "web"
     missing = [str(f.relative_to(src)) for f in src.rglob("*") if f.is_file() and not (dst / f.relative_to(src)).is_file()]
     if missing:
         sys.exit("打包结果缺少界面文件：" + "、".join(sorted(missing)))

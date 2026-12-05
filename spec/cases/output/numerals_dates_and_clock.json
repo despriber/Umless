@@ -1,0 +1,8 @@
+{
+  "name": "numerals_dates_and_clock",
+  "input": "二零二六年十月十二日下午三点半在三楼三零二室开会，下周三再复盘。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "2026年10月12日下午3点半在3楼302室开会，下周三再复盘。"
+}

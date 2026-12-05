@@ -1,0 +1,8 @@
+{
+  "name": "numerals_large_and_shorthand",
+  "input": "总预算两亿五千万，先拨十二万五，设备三千二百五，共二十一个人，五月一日交付。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "总预算250000000，先拨125000，设备3250，共21个人，5月1日交付。"
+}

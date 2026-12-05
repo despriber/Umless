@@ -60,9 +60,10 @@ fun pySum(xs: List<Double>): Double {
 normalize(text) -> (norm: IntArray, index: IntArray)
 for 每个码点 ch（下标 i，按码点计）:
     if category(ch) 属于 L*（Lu Ll Lt Lm Lo）或 N*（Nd Nl No）:
-        norm.append(lower(ch)); index.append(i)
+        norm.append(t2s_char(lower(ch))); index.append(i)
 ```
 
+- `t2s_char`：按 `zh_data.json` 的 `t2s_chars` 做一对一单字繁转简（码点数严格 1:1 不变），使繁简混说或开启繁體输出时口癖、重复、改口和改写幅度判定完全一致。
 - 标点、空白、符号（含 emoji，`So`）、组合附加符号（`Mn`/`Mc`，如分解形式 `e` + U+0301 里的 U+0301）都丢掉。
 - Kotlin：`Character.getType(cp)` 属于 `UPPERCASE_LETTER, LOWERCASE_LETTER, TITLECASE_LETTER, MODIFIER_LETTER, OTHER_LETTER, DECIMAL_DIGIT_NUMBER, LETTER_NUMBER, OTHER_NUMBER`。
 - `lower(ch)`：**逐码点**的简单小写映射，Kotlin 用 `Character.toLowerCase(cp)`。不能对整串调用 `String.lowercase()`：它会按上下文把词尾 `Σ` 变成 `ς`（Python 逐字处理得 `σ`，见样例 `greek_final_sigma`），默认 locale 还可能是土耳其语。唯一会变长的码点 `İ`（U+0130）在参考实现里取 `"i"`（样例 `turkish_dotted_i`）。

@@ -1,0 +1,48 @@
+{
+  "name": "traditional_fillers_and_correction",
+  "raw": "嗯，我覺得這個方案其實還可以，不對，應該是明天下午再討論。",
+  "polished": "我覺得這個方案其實還可以，明天下午再討論。",
+  "duration_s": 5.5,
+  "lexicon": null,
+  "expected": {
+    "chars": 25,
+    "fillers": {
+      "嗯": 1
+    },
+    "filler_count": 1,
+    "repeat_count": 0,
+    "correction_count": 2,
+    "rewrite_ratio": 0.136,
+    "cpm": 272.7,
+    "fluency": 69.8,
+    "concision": 38.3,
+    "scoreable": true,
+    "highlights": [
+      [
+        "嗯",
+        "filler"
+      ],
+      [
+        "，我覺得這個方案其實還可以，",
+        "keep"
+      ],
+      [
+        "不對",
+        "correction"
+      ],
+      [
+        "，",
+        "keep"
+      ],
+      [
+        "應該是",
+        "correction"
+      ],
+      [
+        "明天下午再討論。",
+        "keep"
+      ]
+    ],
+    "version": 2
+  }
+}

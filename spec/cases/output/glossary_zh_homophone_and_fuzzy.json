@@ -1,0 +1,14 @@
+{
+  "name": "glossary_zh_homophone_and_fuzzy",
+  "input": "通意千问的密等性和路棒性不错，题示词和磁表也调好了。",
+  "glossary": [
+    "通义千问",
+    "幂等性",
+    "鲁棒性",
+    "提示词",
+    "词表"
+  ],
+  "chinese_script": "auto",
+  "arabic_numerals": false,
+  "expected": "通义千问的幂等性和鲁棒性不错，提示词和词表也调好了。"
+}

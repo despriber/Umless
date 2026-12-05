@@ -402,7 +402,7 @@ class MockApi:
             "llm": {"enabled": True, "base_url": "https://api.deepseek.com/v1",
                     "api_key": "sk-mock-3f9a2c7e51b04d8a" if onboarded else "",
                     "model": "deepseek-v4-flash", "temperature": 0.2, "timeout_s": 20},
-            "polish": {"intensity": "moderate"},
+            "polish": {"intensity": "moderate", "chinese_script": "auto", "arabic_numerals": False},
             "scenes": {"enabled": True,
                        "intensity": {"chat": "", "document": "restructure", "code": "faithful",
                                      "email": "restructure", "default": ""},
@@ -947,9 +947,16 @@ class MockApi:
     def save_settings(self, patch):
         if not isinstance(patch, dict):
             raise ValueError(self._t("cfg.bad_format"))
-        for section in ("app", "audio"):
+        for section in ("app", "audio", "polish"):
             if section in patch and not isinstance(patch[section], dict):
                 raise ValueError(self._t("cfg.bad_format"))
+        pol = patch.get("polish", {})
+        if "intensity" in pol and pol["intensity"] not in ("faithful", "moderate", "restructure"):
+            raise ValueError(self._t("cfg.bad_intensity", value=pol["intensity"]))
+        if "chinese_script" in pol and pol["chinese_script"] not in ("auto", "simplified", "traditional"):
+            raise ValueError(self._t("cfg.bad_chinese_script", value=pol["chinese_script"]))
+        if "arabic_numerals" in pol and not isinstance(pol["arabic_numerals"], bool):
+            raise ValueError(self._t("cfg.bad_format"))
         if "key" in patch.get("hotkey", {}):
             from .. import hotkey
 
@@ -1001,8 +1008,19 @@ class MockApi:
         if not model:
             return {"ok": False, "latency_ms": None, "input": sample_in, "output": "",
                     "error": "Enter a model name first" if en else "请先填写模型名"}
+        out = "Could we move the meeting to Thursday?" if en else "我明天想请个假，去医院复查一下。"
+        if not en:
+            from ..textfix import format_output
+
+            pol = self._config.get("polish", {})
+            out = format_output(
+                out,
+                glossary=self._config.get("glossary", {}).get("terms", []),
+                chinese_script=pol.get("chinese_script", "auto"),
+                arabic_numerals=bool(pol.get("arabic_numerals", False)),
+            )
         return {"ok": True, "latency_ms": 820 + self._rng.randint(-120, 260), "input": sample_in,
-                "output": "Could we move the meeting to Thursday?" if en else "我明天想请个假，去医院复查一下。",
+                "output": out,
                 "error": None}
 
     def list_llm_models(self, base_url, api_key):

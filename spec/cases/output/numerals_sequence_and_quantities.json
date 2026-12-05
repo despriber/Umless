@@ -1,0 +1,8 @@
+{
+  "name": "numerals_sequence_and_quantities",
+  "input": "密码是一二三四五六，准备了三个方案，共二十五页，预算两万五千元。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "密码是123456，准备了3个方案，共25页，预算25000元。"
+}
