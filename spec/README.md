@@ -16,6 +16,8 @@
 |---|---|
 | [`metrics.md`](metrics.md) | 规则指标与评分的精确算法：字符规范化、difflib 复刻、口癖 / 改口 / 重复判定、分段高亮、汇总、综合分、练习分、习惯卡、取整与求和规则 |
 | [`asr.md`](asr.md) | 识别结果后处理：SenseVoice 全大写英文的大小写修正（术语表恢复、缩写保留、句首大写） |
+| [`output.md`](output.md) | 输出格式化：增强术语表纠错（中英同音/近音/音译）、中文数字转阿拉伯数字、简繁中文转换 |
+| [`zh_data.json`](zh_data.json) | 简繁转换词表（OpenCC Apache-2.0）与汉字无调拼音表（pinyin-data MIT） |
 | [`update.md`](update.md) | 应用更新（清单、版本、安装）；第 2 节「下载源」（GitHub 直连 / 镜像、测试连接）同时适用于识别模型下载 |
 | [`constants.json`](constants.json) | 内置口癖词表、纯语气词、改口标记、权重、阈值、公式系数、指标版本；`asr` 段为大小写修正用的常见短词表等 |
 | [`prompts/`](prompts/) | 所有 LLM 提示词（纯文本），以及消息拼装规则 [`prompts/README.md`](prompts/README.md) |
@@ -24,6 +26,7 @@
 | `cases/scores/*.json` | 每个文件一种函数：`{kind, cases: [{name, input, expected}]}`，覆盖流畅度、简洁度、综合分、展示取整、练习分、汇总、诊断取样、习惯卡等，含专门的 .5 取整边界 |
 | `cases/prompts/*.json` | 消息拼装样例：`{name, builder, input, expected}`，`expected` 是完整的 messages 数组 |
 | `cases/asr/*.json` | `fix_case()` 黄金样例：`{name, input, glossary, expected}`，`glossary` 为术语表（可为空列表） |
+| `cases/output/*.json` | `format_output()` 黄金样例：`{name, input, glossary, chinese_script, arabic_numerals, expected}` |
 | [`tools/gen_metrics_cases.py`](tools/gen_metrics_cases.py) | 从 Python 实现生成全部样例；`--check` 只比对 |
 
 ## 各端如何使用

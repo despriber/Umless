@@ -1,0 +1,8 @@
+{
+  "name": "numerals_preserve_idioms",
+  "input": "我们一定要一起去统一一下这个零散的方案，万一有问题一般也能一直改。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "我们一定要一起去统一一下这个零散的方案，万一有问题一般也能一直改。"
+}

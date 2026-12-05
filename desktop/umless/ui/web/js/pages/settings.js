@@ -446,7 +446,17 @@ export async function mount(root, ctx) {
           </div>
           <p class="int-note">${icon("shield", 14)}${t("settings.copy94")}</p>
         </div>
-      </section>`;
+      </section>
+      ${group(t("settings.format.title"), t("settings.format.help"), html`
+        ${row(t("settings.format.script"), t("settings.format.scriptHelp"),
+          segmented("polish.chinese_script", [
+            ["auto", t("settings.format.scriptAuto")],
+            ["simplified", t("settings.format.scriptSimplified")],
+            ["traditional", t("settings.format.scriptTraditional")],
+          ], c.polish.chinese_script || "auto"))}
+        ${row(t("settings.format.arabic"), t("settings.format.arabicHelp"),
+          toggle("polish.arabic_numerals", !!c.polish.arabic_numerals))}
+      `)}`;
   }
 
   function scenes() {

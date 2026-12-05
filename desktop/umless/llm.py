@@ -12,6 +12,7 @@ import httpx
 from .config import LLMConfig
 from .i18n import t
 from .prompts import build_messages
+from .textfix import apply_glossary, format_output
 
 # 部分模型（Qwen3、DeepSeek-R1 等）即使关闭思考也可能输出 <think> 块
 _THINK = re.compile(r"<think>.*?</think>", re.S)
@@ -97,13 +98,37 @@ def parse_json(text: str) -> dict:
 
 
 class Polisher:
-    def __init__(self, cfg: LLMConfig, glossary: list[str]) -> None:
+    def __init__(
+        self,
+        cfg: LLMConfig,
+        glossary: list[str],
+        chinese_script: str = "auto",
+        arabic_numerals: bool = False,
+    ) -> None:
         self._llm = LLMClient(cfg)
         self._glossary = glossary
+        self._chinese_script = chinese_script
+        self._arabic_numerals = arabic_numerals
 
     @property
     def model(self) -> str:
         return self._llm.model
 
     def polish(self, raw_text: str, scene: str = "default", intensity: str = "moderate") -> str:
-        return self._llm.chat(build_messages(raw_text, self._glossary, scene, intensity))
+        prepared = apply_glossary(raw_text, self._glossary) if self._glossary else raw_text
+        reply = self._llm.chat(
+            build_messages(
+                prepared,
+                self._glossary,
+                scene,
+                intensity,
+                chinese_script=self._chinese_script,
+                arabic_numerals=self._arabic_numerals,
+            )
+        )
+        return format_output(
+            reply,
+            glossary=self._glossary,
+            chinese_script=self._chinese_script,
+            arabic_numerals=self._arabic_numerals,
+        )

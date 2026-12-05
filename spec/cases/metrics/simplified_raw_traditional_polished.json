@@ -1,0 +1,50 @@
+{
+  "name": "simplified_raw_traditional_polished",
+  "raw": "嗯，那个我觉得这个方案其实挺好的，然后明天开会。",
+  "polished": "我覺得這個方案其實挺好的，明天開會。",
+  "duration_s": 4.8,
+  "lexicon": null,
+  "expected": {
+    "chars": 21,
+    "fillers": {
+      "然后": 1,
+      "那个": 1,
+      "嗯": 1
+    },
+    "filler_count": 3,
+    "repeat_count": 0,
+    "correction_count": 0,
+    "rewrite_ratio": 0.135,
+    "cpm": 262.5,
+    "fluency": 27.6,
+    "concision": 100.0,
+    "scoreable": true,
+    "highlights": [
+      [
+        "嗯",
+        "filler"
+      ],
+      [
+        "，",
+        "keep"
+      ],
+      [
+        "那个",
+        "filler"
+      ],
+      [
+        "我觉得这个方案其实挺好的，",
+        "keep"
+      ],
+      [
+        "然后",
+        "filler"
+      ],
+      [
+        "明天开会。",
+        "keep"
+      ]
+    ],
+    "version": 2
+  }
+}

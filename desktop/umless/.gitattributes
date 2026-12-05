@@ -1,0 +1,2 @@
+# 与 spec/zh_data.json 保持逐字节一致（LF 换行）
+zh_data.json text eol=lf

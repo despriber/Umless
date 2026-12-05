@@ -1,0 +1,13 @@
+{
+  "name": "glossary_no_false_positive_common_words",
+  "input": "这是事实，我们全力以赴试试看，不是公式问题。",
+  "glossary": [
+    "浙师",
+    "权立",
+    "时事",
+    "攻势"
+  ],
+  "chinese_script": "auto",
+  "arabic_numerals": false,
+  "expected": "这是事实，我们全力以赴试试看，不是公式问题。"
+}

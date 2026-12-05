@@ -9,7 +9,9 @@ import math
 import unicodedata
 from difflib import SequenceMatcher
 
-METRICS_VERSION = 1
+from .textfix import to_simplified_char
+
+METRICS_VERSION = 2
 MIN_SCOREABLE_CHARS = 15  # 太短的句子只统计口癖，不参与评分
 
 # 内置口癖词表：语气词 + 常见口头禅（口头禅在正常语义下也会出现，因此依赖"是否被删"判断）
@@ -33,14 +35,15 @@ def _is_content(ch: str) -> bool:
 
 
 def _normalize(text: str) -> tuple[str, list[int]]:
-    """去掉标点空白并小写，返回规范化文本及其每个字符在原文中的下标。
+    """去掉标点空白、逐字小写并将繁体字一对一归一为简体，返回规范化文本及其每个字符在原文中的下标。
 
-    逐字小写且保证一对一：唯一会变长的 "İ"（U+0130 → "i̇"）只取首字符 "i"，与 Kotlin 的 Character.toLowerCase 一致。
+    逐字处理且保证一对一：唯一会变长的 "İ"（U+0130 → "i̇"）只取首字符 "i"，与 Kotlin 的 Character.toLowerCase 一致；
+    繁体单字按 zh_data.json 的 t2s_chars 映射为简体单字，使繁简混说或开启繁体输出时口癖、重复、改口和改写幅度判定一致。
     """
     chars, index = [], []
     for i, ch in enumerate(text):
         if _is_content(ch):
-            chars.append(ch.lower()[:1])
+            chars.append(to_simplified_char(ch.lower()[:1]))
             index.append(i)
     return "".join(chars), index
 

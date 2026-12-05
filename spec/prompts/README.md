@@ -8,24 +8,31 @@
 | `intensity_faithful.txt` / `_moderate` / `_restructure` | `INTENSITY_RULES[...]` | 润色强度 |
 | `scene_chat.txt` / `_document` / `_code` / `_email` / `_default` | `SCENE_STYLES[...]` | 场景风格 |
 | `scene_search.txt` | （无） | **仅 Android**：搜索框 / 网址栏 |
+| `script_simplified.txt` / `script_traditional.txt` | `SCRIPT_RULES[...]` | 中文简繁输出要求 |
+| `numerals_arabic.txt` | `NUMERALS_ARABIC` | 优先使用阿拉伯数字要求 |
+| `glossary_rule.txt` | `GLOSSARY_RULE` | 术语表高优先级纠错要求（含 `{terms}` 占位符） |
 | `diagnosis_system.txt` / `diagnosis_en.txt` | `DIAGNOSIS_SYSTEM` / `DIAGNOSIS_EN` | 每日诊断 |
 | `topics_system.txt` / `topics_en.txt` | `TOPICS_SYSTEM` / `TOPICS_EN` | 练习出题 |
 | `practice_system.txt` / `practice_en.txt` | `PRACTICE_SYSTEM` / `PRACTICE_EN` | 练习评测 |
 
 拼装结果的样例见 `spec/cases/prompts/*.json`（`builder` + `input` → 期望的 `messages` 数组）。
 
-## 1. 润色 `build_messages(raw_text, glossary, scene, intensity)`
+## 1. 润色 `build_messages(raw_text, glossary, scene, intensity, chinese_script="auto", arabic_numerals=false)`
 
 ```
 system = join("\n\n", [
     polish_base,
     intensity_<intensity>        // 未知值 → moderate
     scene_<scene>                // 未知值 → default
-    "术语表（识别结果中发音相近的词应纠正为这些写法）：" + join("、", glossary)   // 仅 glossary 非空时追加
+    script_<chinese_script>      // 仅 chinese_script 为 simplified 或 traditional 时追加
+    numerals_arabic              // 仅 arabic_numerals == true 时追加
+    glossary_rule.replace("{terms}", join("、", format_glossary_entries(glossary)))   // 仅处理后非空时追加
 ])
 user = "<transcript>\n" + raw_text + "\n</transcript>"
 messages = [{role: system, content: system}, {role: user, content: user}]
 ```
+
+- `format_glossary_entries(glossary)`：每项 `strip()`，跳过空串；若含 `->` 或 `=>`（先匹配 `->`）且两侧非空，格式化为 `"{right}（误识：{wrong}）"`；按首次出现顺序去重。
 
 - 润色不受界面语言影响。
 - 请求参数：`temperature` 用配置值，`stream: false`，再合并配置里的 `extra_body`。回复里的 `<think>…</think>` 块删掉后 `strip()`。

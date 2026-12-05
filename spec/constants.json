@@ -1,5 +1,5 @@
 {
-  "metrics_version": 1,
+  "metrics_version": 2,
   "min_scoreable_chars": 15,
   "builtin_fillers": [
     "嗯", "呃", "额", "啊", "哦", "噢", "诶", "欸", "唉",

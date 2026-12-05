@@ -1,0 +1,8 @@
+{
+  "name": "simplified_from_traditional",
+  "input": "系統裡的關係表和手錶都在這裡，距離十公里。",
+  "glossary": [],
+  "chinese_script": "simplified",
+  "arabic_numerals": false,
+  "expected": "系统里的关系表和手表都在这里，距离十公里。"
+}

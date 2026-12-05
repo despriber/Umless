@@ -1,0 +1,12 @@
+{
+  "name": "combined_traditional_numerals_glossary",
+  "input": "嗯，我在 get hub 下载了三个模型，磁表准确率百分之九十五点六，台积电也在用。",
+  "glossary": [
+    "GitHub",
+    "詞表",
+    "台積電"
+  ],
+  "chinese_script": "traditional",
+  "arabic_numerals": true,
+  "expected": "嗯，我在 GitHub 下載了3個模型，詞表準確率95.6%，台積電也在用。"
+}

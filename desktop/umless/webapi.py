@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pyperclip
 
-from . import __version__, coach, config, hotkey, i18n, metrics, models, netsrc, practice, sounds, system, updater
-from .config import DOWNLOAD_SOURCES, INTENSITIES, LANGUAGES, SCENES, SOUND_EVENTS
+from . import __version__, coach, config, hotkey, i18n, metrics, models, netsrc, practice, sounds, system, textfix, updater
+from .config import CHINESE_SCRIPTS, DOWNLOAD_SOURCES, INTENSITIES, LANGUAGES, SCENES, SOUND_EVENTS
 from .db import DB
 from .i18n import t
 from .jobs import Jobs
@@ -93,8 +93,10 @@ class Api:
 
     def _asr(self, progress=None):
         """主窗口进程内的 ASR 引擎（练习、麦克风测试用），首次使用时加载。"""
-        a = self._conf().asr
-        key = (a.engine, str(a.models_path), a.num_threads, a.openai.base_url, a.openai.model)
+        cfg = self._conf()
+        a = cfg.asr
+        hw = tuple(cfg.glossary) if a.engine == "qwen3_asr" else ()
+        key = (a.engine, str(a.models_path), a.num_threads, a.openai.base_url, a.openai.model, hw)
         with self._engine_lock:
             if self._engine is None or self._engine_key != key:
                 if progress:
@@ -419,9 +421,15 @@ class Api:
                 if event not in SOUND_EVENTS:
                     raise ValueError(t("cfg.bad_sound_event", event=event))
                 audio["sounds"][event] = cls._check_sound(value)
-        intensity = patch.get("polish", {}).get("intensity")
+        pol = patch.get("polish", {})
+        intensity = pol.get("intensity")
         if intensity is not None and intensity not in INTENSITIES:
             raise ValueError(t("cfg.bad_intensity", value=intensity))
+        script = pol.get("chinese_script")
+        if script is not None and script not in CHINESE_SCRIPTS:
+            raise ValueError(t("cfg.bad_chinese_script", value=script))
+        if "arabic_numerals" in pol and not isinstance(pol["arabic_numerals"], bool):
+            raise ValueError(t("cfg.bad_format"))
         scenes = patch.get("scenes", {})
         for scene, v in (scenes.get("intensity") or {}).items():
             if scene not in SCENES or (v and v not in INTENSITIES):
@@ -485,7 +493,13 @@ class Api:
                     "error": t("api.url_scheme")}
         t0 = time.perf_counter()
         try:
-            out = Polisher(cfg, self._conf().glossary).polish(sentence)
+            conf = self._conf()
+            out = Polisher(
+                cfg,
+                conf.glossary,
+                chinese_script=conf.polish.chinese_script,
+                arabic_numerals=conf.polish.arabic_numerals,
+            ).polish(sentence, intensity=conf.polish.intensity)
         except Exception as e:
             return {"ok": False, "latency_ms": None, "input": sentence, "output": "", "error": str(e)}
         return {"ok": bool(out), "latency_ms": int((time.perf_counter() - t0) * 1000),
@@ -553,6 +567,14 @@ class Api:
             engine = self._asr(lambda p, msg=None: progress(0.85, msg))
             progress(0.9, t("api.recognizing"))
             text = engine.transcribe(samples, sr) if samples.size else ""
+            if text:
+                conf = self._conf()
+                text = textfix.format_output(
+                    text,
+                    glossary=conf.glossary,
+                    chinese_script=conf.polish.chinese_script,
+                    arabic_numerals=conf.polish.arabic_numerals,
+                )
             return {"text": text, "peak": round(peak, 2)}
 
         return self._jobs.start(work, message=t("api.mic_opening"))

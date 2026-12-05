@@ -1,0 +1,8 @@
+{
+  "name": "numerals_preserve_approximates_and_fixed",
+  "input": "大概两三天出结果，挑三四个重点，第一时间交给第三方，看一看行不行，十分感谢。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "大概两三天出结果，挑三四个重点，第一时间交给第三方，看一看行不行，十分感谢。"
+}

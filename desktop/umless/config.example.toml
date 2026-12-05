@@ -72,6 +72,13 @@ extra_body = {}
 #   moderate    适度：另外合并重复、理顺语序、精简冗余（默认）
 #   restructure 重构：另外重组逻辑、结论先行，可分段分点
 intensity = "moderate"
+# 中文简繁（润色与直接输出原文时均生效）：
+#   auto        保持原样（默认）
+#   simplified  简体中文
+#   traditional 繁體中文
+chinese_script = "auto"
+# 优先使用阿拉伯数字（如"一二三四五六" -> "123456"、"三个方案" -> "3个方案"，保留"一定、一起"等固定词）
+arabic_numerals = false
 
 [scenes]
 # 按前台应用自动切换表达风格（聊天 / 文档 / 代码 / 邮件 / 默认）

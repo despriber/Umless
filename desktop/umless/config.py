@@ -33,6 +33,7 @@ EXAMPLE = PACKAGE_DIR / "config.example.toml"
 
 SCENES = ("chat", "document", "code", "email", "default")
 INTENSITIES = ("faithful", "moderate", "restructure")
+CHINESE_SCRIPTS = ("auto", "simplified", "traditional")
 LANGUAGES = ("auto", "zh", "en")
 SOUND_EVENTS = ("start", "stop", "done", "error")  # 开始录音 / 结束录音 / 文字已输出 / 出错或没听清
 DOWNLOAD_SOURCES = ("auto", "github", "mirror")  # 下载源：自动 / GitHub 直连 / 镜像（spec/update.md 第 2 节）
@@ -126,6 +127,8 @@ class LLMConfig:
 @dataclass
 class PolishConfig:
     intensity: str = "moderate"
+    chinese_script: str = "auto"  # auto（保持原样）/ simplified（简体中文）/ traditional（繁體中文）
+    arabic_numerals: bool = False  # 口语数量与连续报数优先输出阿拉伯数字
 
 
 @dataclass
@@ -258,6 +261,18 @@ def _pick(cls, raw: dict):
     return cls(**{k: v for k, v in raw.items() if k in names})
 
 
+def _polish(raw) -> PolishConfig:
+    """手改配置写错时退回默认值，不影响启动。"""
+    pol = _pick(PolishConfig, raw if isinstance(raw, dict) else {})
+    if pol.intensity not in INTENSITIES:
+        pol.intensity = "moderate"
+    if pol.chinese_script not in CHINESE_SCRIPTS:
+        pol.chinese_script = "auto"
+    if not isinstance(pol.arabic_numerals, bool):
+        pol.arabic_numerals = False
+    return pol
+
+
 def _network(raw) -> NetworkConfig:
     """手改配置写错时退回默认值，不影响启动。"""
     net = _pick(NetworkConfig, raw if isinstance(raw, dict) else {})
@@ -324,7 +339,7 @@ def load() -> Config:
         audio=audio,
         asr=_pick(ASRConfig, asr_raw),
         llm=_pick(LLMConfig, raw.get("llm", {})),
-        polish=_pick(PolishConfig, raw.get("polish", {})),
+        polish=_polish(raw.get("polish", {})),
         scenes=scenes,
         output=_pick(OutputConfig, raw.get("output", {})),
         ui=_pick(UIConfig, raw.get("ui", {})),

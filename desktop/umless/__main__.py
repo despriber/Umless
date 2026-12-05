@@ -85,6 +85,8 @@ def cmd_transcribe(cfg: config.Config, args) -> None:
         print(f"[逐字稿 {res.asr_ms}ms] {res.raw_text}")
         if res.polished_text or res.error:
             print(f"[润色 {res.llm_ms}ms] {res.polished_text or res.error}")
+        elif res.output_text != res.raw_text:
+            print(f"[输出] {res.output_text}")
         print()
 
 
@@ -144,7 +146,13 @@ def cmd_doctor(cfg: config.Config, _args) -> None:
     try:
         sample = "嗯那个就是我明天哦不对后天想去一下那个GIT HUB上看看"
         print(f"  测试输入：{sample}")
-        print(f"  润色结果：{Polisher(cfg.llm, cfg.glossary).polish(sample)} ✓")
+        pol = Polisher(
+            cfg.llm,
+            cfg.glossary,
+            chinese_script=cfg.polish.chinese_script,
+            arabic_numerals=cfg.polish.arabic_numerals,
+        )
+        print(f"  润色结果：{pol.polish(sample, intensity=cfg.polish.intensity)} ✓")
     except Exception as e:
         print(f"  ✗ {e}")
 
