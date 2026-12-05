@@ -1,0 +1,8 @@
+{
+  "name": "numerals_fractions_and_idioms",
+  "input": "其中三分之一通过率是百分之一百，股价一度波动，他一本正经地一个个核对下一个模块，不胡说八道。",
+  "glossary": [],
+  "chinese_script": "auto",
+  "arabic_numerals": true,
+  "expected": "其中三分之一通过率是100%，股价一度波动，他一本正经地一个个核对下一个模块，不胡说八道。"
+}

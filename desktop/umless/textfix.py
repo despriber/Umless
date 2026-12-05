@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import functools
+import itertools
 import json
 import re
 
@@ -222,7 +223,12 @@ def fix_case(text: str, glossary: list[str]) -> str:
 # 常见中文虚词、代词、高频动词：绝不当作英文术语的音译前缀，也不在双字同音匹配中被覆盖
 _CJK_STOP_CHARS = frozenset(
     "的了着过吗呢吧啊呀哦嗯呃不没很太更最都也还就才只刚正再又在是有"
-    "我你他她它这那哪谁和与或把被用看写跑调装做学从到去来对给让比跟及等想能会要个"
+    "我你他她它这那哪谁和与或把被用看写跑调装做学从到去来对给让比跟及等想能会要个为"
+)
+# 单字动词、形容词、量词：紧邻英文单词时（如"买 SQL""改 code""一行 code"）绝不视为单字音译前缀
+_SINGLE_CJK_TRANSLIT_BLOCK = frozenset(
+    "买卖拍排改开按向将由随带拿发加配建删查设转换分合存读导拉推切起停"
+    "大小新旧好真假全半多少高低快慢长短行页条段块层种类次版"
 )
 # 双字常见词：避免当用户添加了某个双字同音专有名词时误改日常高频词
 _COMMON_CJK_WORDS = frozenset({
@@ -255,7 +261,8 @@ def _parse_glossary(glossary: list[str]) -> list[tuple[str, str, bool]]:
                 left, right = item.split(sep, 1)
                 left, right = left.strip(_WS), right.strip(_WS)
                 if left and right:
-                    for pair in ((left, right, True), (right, right, False)):
+                    right_exp = len(right) == 1 and _is_cjk(right)
+                    for pair in ((left, right, True), (right, right, right_exp)):
                         if pair not in seen:
                             seen.add(pair)
                             entries.append(pair)
@@ -443,34 +450,40 @@ def _en_part_skeleton(en_part: str) -> set[str]:
     if "y" in low:
         skels.add(_en_phonetic(low.replace("y", "ai")))
         skels.add(_en_phonetic(low.replace("y", "i")))
-    if low == "v":
-        skels.add("wei")
+    # v 在中文音译中常写作"维/威/微"（wei/we），如 VS -> 维斯 (wes)
+    if "v" in low:
+        skels.add(_en_phonetic(low.replace("v", "we")))
+        skels.add(_en_phonetic(low.replace("v", "wei")))
     return skels
 
 
 def _cjk_matches_en_prefix(cjk: str, en_part: str) -> bool:
     if not cjk or len(cjk) > 4:
         return False
+    if len(cjk) == 1 and to_simplified_char(cjk[0]) in _SINGLE_CJK_TRANSLIT_BLOCK:
+        return False
     for ch in cjk:
         if to_simplified_char(ch) in _CJK_STOP_CHARS:
             return False
-    pys_list: list[str] = []
-    for ch in cjk:
-        ps = _char_pys(ch)
-        if not ps:
-            return False
-        pys_list.append(ps[0])
-    zh_skel = _pinyin_skeleton_for_en(pys_list)
+    pys_opts = [_char_pys(ch)[:4] for ch in cjk]
+    if any(not ps for ps in pys_opts):
+        return False
     en_skels = _en_part_skeleton(en_part)
-    if not zh_skel:
-        return False
-    # 首辅音需吻合（g 音译可能是 g 或 j，如 Git -> 吉特）
     e0 = _en_init(en_part[0])
-    z0 = _en_init(zh_skel[0])
-    init_ok = (e0 == z0) or (en_part[0].lower() == "g" and z0 in ("g", "j")) or (en_part[0].lower() == "v" and z0 == "v")
-    if not init_ok:
-        return False
-    return any(_lev(zh_skel, es) <= 1 for es in en_skels if es)
+    # 首辅音需吻合（g 音译可能是 g 或 j，如 Git -> 吉特；v 对应 w/v，如 VS -> 维斯）
+    for pys_tuple in itertools.product(*pys_opts):
+        zh_skel = _pinyin_skeleton_for_en(list(pys_tuple))
+        if not zh_skel:
+            continue
+        z0 = _en_init(zh_skel[0])
+        init_ok = (
+            (e0 == z0)
+            or (en_part[0].lower() == "g" and z0 in ("g", "j"))
+            or (en_part[0].lower() == "v" and z0 == "v")
+        )
+        if init_ok and any(_lev(zh_skel, es) <= 1 for es in en_skels if es):
+            return True
+    return False
 
 
 def _match_exact_or_split(
@@ -704,9 +717,7 @@ def apply_glossary_with_spans(text: str, glossary: list[str]) -> tuple[str, list
     # 先跑所有精确 / 拆分 / 简繁等价匹配，再跑近音 / 音译 / 同音模糊匹配，避免模糊匹配抢占精确词
     for src, target, explicit in entries:
         text, spans = _match_exact_or_split(text, src, target, explicit, spans)
-    for src, target, explicit in entries:
-        if explicit:
-            continue
+    for src, target, _explicit in entries:
         text, spans = _match_fuzzy_english(text, src, target, spans)
         text, spans = _match_mixed_translit(text, src, target, spans)
         text, spans = _match_cjk_homophone(text, src, target, spans)
@@ -741,7 +752,8 @@ _FIXED_NUM_WORDS = (
     "一成不变", "一知半解", "一见钟情", "一帆风顺", "一鸣惊人", "一气呵成", "一拍即合", "一目了然", "一视同仁",
     "一席之地", "一臂之力", "一技之长", "一败涂地", "一无所有", "一筹莫展", "一塌糊涂", "一日三餐", "一举多得",
     "一概而论", "一针见血", "一锤定音", "一鼓作气", "一尘不染", "一网打尽", "一脉相承", "一如既往", "一厢情愿",
-    "一落千丈", "一步到位", "一步一步", "有一说一",
+    "一落千丈", "一步到位", "一步一步", "一点一点", "有一说一",
+    "一本正经", "一笔勾销", "一笔带过", "一盘散沙", "一年一度", "一元复始", "冰山一角", "胡说八道", "三天两头", "六道轮回",
     "独一无二", "数一数二", "略知一二", "百里挑一", "万无一失", "万众一心", "九牛一毛", "九死一生", "十有八九",
     "八九不离十", "十拿九稳", "十全十美", "十面埋伏", "十万火急", "三七二十一", "三下五除二", "三心二意",
     "三言两语", "三番五次", "三令五申", "三长两短", "三头六臂", "三五成群", "乱七八糟", "七上八下", "七嘴八舌",
@@ -749,18 +761,20 @@ _FIXED_NUM_WORDS = (
     "五花八门", "五颜六色", "五湖四海", "五光十色", "五体投地", "六神无主", "八仙过海", "九九八十一", "九霄云外",
     "百发百中", "百依百顺", "千方百计", "千军万马", "千变万化", "千差万别", "千辛万苦", "成千上万", "万紫千红",
     "千家万户", "千言万语", "千真万确", "千丝万缕",
-    "第一时间", "第一人称", "第二人称", "第三人称", "第一印象", "第一要务", "第三世界",
+    "第一时间", "第一人称", "第二人称", "第三人称", "第一印象", "第一要务", "第三世界", "第一桶金",
     # 三字与二字固定词
     "一会儿", "一下子", "一点儿", "一点点", "一辈子", "一瞬间", "一块儿", "一部分", "一系列", "一时间", "一团糟",
-    "一个人", "一家人", "进一步", "下一步", "上一步", "退一步", "让一步", "第一线", "第一手", "第三方", "第三者",
+    "一个人", "一家人", "进一步", "下一步", "上一步", "退一步", "让一步", "下一个", "上一个", "前一个", "后一个",
+    "一条龙", "一条心", "一根筋", "一杯羹", "一碗水", "老一套",
+    "第一线", "第一手", "第三方", "第三者",
     "有一天", "有一点", "有一些", "有一阵", "二维码", "二进制", "三角形", "三明治", "零花钱", "零容忍", "零基础",
     "零距离",
     "一定", "一般", "一起", "一下", "一直", "一旦", "一共", "一律", "一致", "一再", "一带", "一面", "一边",
     "一些", "一切", "一样", "一同", "一齐", "一向", "一贯", "一流", "一味", "一概", "一并", "一举", "一经",
-    "一连", "一旁", "一早", "一晚", "一生", "一时", "万一", "统一", "唯一", "单一", "专一", "之一", "不一",
+    "一连", "一旁", "一早", "一晚", "一生", "一时", "统一", "唯一", "单一", "专一", "不一",
     "如一", "合一", "逐一", "划一", "每一", "同一", "某一", "哪一", "另一", "这一", "那一",
-    "二手", "二流", "三维", "三观", "三甲", "四季", "五官", "十字", "十足", "十全", "千万", "万分", "万能",
-    "万物", "万事", "万岁", "万幸", "百货", "百姓", "百科", "百度",
+    "二手", "二流", "三维", "三观", "三甲", "四季", "五官", "万能",
+    "万物", "万事", "万幸", "百货", "百姓", "百科",
     "零散", "零食", "零件", "零售", "零钱", "零碎", "零星",
 )
 _FIXED_BY_LEN: dict[int, frozenset[str]] = {}
@@ -775,6 +789,9 @@ _PROT_PATTERNS = [
     re.compile(r"初[一二三四五六七八九十]"),
     re.compile(r"(?:正月|腊月)"),
     re.compile(r"([\u4e00-\u9fff])一\1"),  # 看一看、试一试、想一想
+    re.compile(r"([\u4e00-\u9fff])复一\1"),  # 年复一年、日复一日
+    re.compile(r"(?<![零〇一二两三四五六七八九十百千万亿])一([^\u3007零一二两三四五六七八九十百千万亿\W])\1"),  # 一个个、一天天、一次次
+    re.compile(r"十几二十"),
     re.compile(r"(?<![零〇一二三四五六七八九点第])一一(?![零〇一二三四五六七八九])"),
     re.compile(r"零零(?:散散|碎碎|星星|落落)"),
     re.compile(r"([零一二两三四五六七八九十百千万])\1([零一二两三四五六七八九十百千万])\2"),  # 三三两两、七七八八
@@ -788,6 +805,21 @@ _PROT_PATTERNS = [
     re.compile(r"(?<![零〇一二三四五六七八九点第])十分(?![钟秒])"),
     # "八成"作副词（八成是忘了）
     re.compile(r"八成(?=是|会|要|能|没|不)"),
+    # 非"百分之"的分数读法保留汉字（三分之一、四分之三、千分之五、万分之一、百万分之一），不影响"百分之X -> X%"
+    re.compile(
+        r"(?:[零〇一二两三四五六七八九十千万亿][零〇一二两三四五六七八九十百千万亿]*"
+        r"|[二两三四五六七八九]百|百[万亿][零〇一二两三四五六七八九十百千万亿]*)分之"
+        r"[零〇一二两三四五六七八九十百千万亿]+(?:点[零〇一二三四五六七八九]+)?"
+    ),
+    re.compile(r"(?<!分)之一"),
+    # 前接数词时属于复合数值（五千万、一万一、一万分、一百度、二十字），独立出现时保护固定词义
+    re.compile(r"(?<![零〇一二两三四五六七八九十百])千万"),
+    re.compile(r"(?<![零〇一二两三四五六七八九十百千])万一"),
+    re.compile(r"(?<![零〇一二两三四五六七八九十百千])(?:万分(?!之)|万岁)"),
+    re.compile(r"(?<![零〇一二两三四五六七八九十千])百度"),
+    re.compile(r"(?<![零〇一二两三四五六七八九百千])(?:十字|十足|十全)"),
+    re.compile(r"(?<![零〇一二两三四五六七八九十百千])一度(?!电)"),
+    re.compile(r"(?<![零〇一二两三四五六七八九十百千])三角(?!钱|硬币)"),
 ]
 
 _MULTI_UNITS = (
@@ -823,7 +855,11 @@ def _protected_mask(text: str, extra_spans: list[tuple[int, int]] | None = None)
                 mask[k] = True
     for i in range(n):
         for length in range(min(_FIXED_MAX_LEN, n - i), 1, -1):
-            if simp[i : i + length] in _FIXED_BY_LEN.get(length, ()):
+            w = simp[i : i + length]
+            if w in _FIXED_BY_LEN.get(length, ()):
+                # "二十一个人""一百零一个人""二十一下""十一起"中的"一"是前接十/零的个位数，不能拆出固定词导致变成"20一个人"
+                if length <= 3 and w[0] == "一" and i > 0 and not mask[i - 1] and simp[i - 1] in ("十", "零", "〇"):
+                    continue
                 for k in range(i, i + length):
                     mask[k] = True
                 break
@@ -831,31 +867,33 @@ def _protected_mask(text: str, extra_spans: list[tuple[int, int]] | None = None)
 
 
 def _parse_section(sec: str) -> int | None:
-    """解析万/亿以内的中文数值段（如 '三千零二十五' -> 3025, '十二' -> 12, '一百五' -> 150）。"""
-    if not sec:
+    """解析万/亿以内的中文数值段（如 '三千零二十五' -> 3025, '十二' -> 12, '一百五' -> 150, '三千二百五' -> 3250）。"""
+    if not sec or sec == "二百五":
         return None
-    # 口语简写：一百五 -> 150，两千五 -> 2500（排除俚语"二百五"）
-    if len(sec) == 3 and sec[0] in _DIGITS and sec[1] in ("百", "千") and sec[2] in _DIGITS and sec[2] not in ("零", "〇"):
-        if sec == "二百五":
-            return None
-        u = _SMALL_UNITS[sec[1]]
-        return _DIGITS[sec[0]] * u + _DIGITS[sec[2]] * (u // 10)
 
     total = 0
     cur_digit: int | None = None
     has_unit = False
+    last_unit: int | None = None
+    zero_after_unit = False
     for ch in sec:
         if ch in _DIGITS:
             d = _DIGITS[ch]
             if d == 0:
+                if cur_digit not in (None, 0):
+                    return None
                 cur_digit = 0
+                if has_unit:
+                    zero_after_unit = True
                 continue
             if cur_digit not in (None, 0):
                 return None  # 连续两个非零数字且无单位：不属于位值读法
             cur_digit = d
         elif ch in _SMALL_UNITS:
-            has_unit = True
             u = _SMALL_UNITS[ch]
+            if last_unit is not None and u >= last_unit:
+                return None  # 单位必须严格递减
+            has_unit = True
             if cur_digit is None:
                 if u == 10 and total == 0:
                     total += 10
@@ -865,16 +903,24 @@ def _parse_section(sec: str) -> int | None:
                 return None
             else:
                 total += cur_digit * u
-                cur_digit = None
+            cur_digit = None
+            last_unit = u
+            zero_after_unit = False
         else:
             return None
+    if cur_digit == 0:
+        return 0 if len(sec) == 1 else None
     if cur_digit is not None:
-        total += cur_digit
+        # 口语简写：一百五 -> 150，两千五 -> 2500，三千二百五 -> 3250（若中间有"零"如"三千零五"则为 3005）
+        if has_unit and not zero_after_unit and last_unit in (100, 1000):
+            total += cur_digit * (last_unit // 10)
+        else:
+            total += cur_digit
     return total if (has_unit or len(sec) == 1) else None
 
 
 def _parse_place_value(s: str) -> int | None:
-    """解析完整中文位值整数（含万、亿，如 '两万五千' -> 25000, '一万二' -> 12000）。"""
+    """解析完整中文位值整数（含万、亿，如 '两万五千' -> 25000, '一万二' -> 12000, '十二万五' -> 125000）。"""
     if not s:
         return None
     if len(s) == 1:
@@ -884,35 +930,45 @@ def _parse_place_value(s: str) -> int | None:
     # 不能以裸 百/千/万/亿 开头（只有 十 可以无系数开头）
     if s[0] not in _DIGITS and s[0] != "十":
         return None
-    # 口语简写：一万二 -> 12000，两亿五 -> 250000000
-    if len(s) == 3 and s[0] in _DIGITS and s[1] in _LARGE_UNITS and s[2] in _DIGITS and s[2] not in ("零", "〇"):
-        lu = _LARGE_UNITS[s[1]]
-        return _DIGITS[s[0]] * lu + _DIGITS[s[2]] * (lu // 10)
 
     simp = s.replace("萬", "万").replace("億", "亿")
     total = 0
     rem = simp
+    saw_yi = False
     if "亿" in rem:
         head, rem = rem.split("亿", 1)
-        if "亿" in rem:
+        if not head or "亿" in rem:
             return None
         hv = _parse_place_value(head)
         if hv is None:
             return None
         total += hv * 100_000_000
+        saw_yi = True
+        # 口语简写：两亿五 -> 250000000，十二亿五 -> 1250000000
+        if len(rem) == 1 and rem in _DIGITS and _DIGITS[rem] != 0:
+            return total + _DIGITS[rem] * 10_000_000
     if "万" in rem:
         head, rem = rem.split("万", 1)
-        if "万" in rem:
+        if not head or "万" in rem:
             return None
+        if saw_yi and head.startswith(("零", "〇")):
+            head = head.lstrip("零〇")
+            if not head:
+                return None
         hv = _parse_section(head)
         if hv is None:
             return None
         total += hv * 10_000
+        # 口语简写：一万二 -> 12000，十二万五 -> 125000
+        if len(rem) == 1 and rem in _DIGITS and _DIGITS[rem] != 0:
+            return total + _DIGITS[rem] * 1_000
     if rem:
         if rem in ("零", "〇"):
             return None
         if rem.startswith(("零", "〇")):
             rem = rem.lstrip("零〇")
+            if not rem:
+                return None
         rv = _parse_section(rem)
         if rv is None:
             return None
@@ -929,10 +985,26 @@ def _unit_follows(simp: str, pos: int, single_char: str | None = None) -> bool:
         if tail.startswith(mu):
             return True
     u = tail[0]
-    # 排除并非量词的双字词开头：节目/节日/节奏/节点/节省、月亮/月光/月饼、日本/日常/日记、分数?（三分可转）
+    # 排除并非量词的双字词开头：节目/节日/节奏/节点/节省、月亮/月光/月饼、升级/升到、行动/行业等
     if u == "节" and tail.startswith(("节目", "节日", "节奏", "节点", "节省", "节制", "节能")):
         return False
     if u == "月" and tail.startswith(("月亮", "月光", "月球", "月饼", "月色", "月牙")):
+        return False
+    if u == "升" and tail.startswith(("升级", "升到", "升至", "升高", "升起", "升温", "升值", "升职", "升学", "升空", "升华")):
+        return False
+    if u == "行" and tail.startswith(("行业", "行为", "行动", "行政", "行李", "行情", "行驶")):
+        return False
+    if u == "度" and tail.startswith(("度过", "度假", "度量")):
+        return False
+    if u == "天" and tail.startswith(("天下", "天空", "天气", "天才", "天然", "天堂")):
+        return False
+    if u == "道" and tail.startswith(("道理", "道路", "道歉", "道德")):
+        return False
+    if u == "步" and tail.startswith(("步骤", "步行", "步调", "步伐")):
+        return False
+    if u == "人" and tail.startswith(("人生", "人类", "人民", "人间", "人物", "人才", "人工")):
+        return False
+    if u == "条" and tail.startswith("条件"):
         return False
     if u == "日" and (pos < 2 or simp[pos - 2] != "月") and not tail.startswith("日游"):
         return False
@@ -942,7 +1014,7 @@ def _unit_follows(simp: str, pos: int, single_char: str | None = None) -> bool:
         if u == "点":
             before = simp[max(0, pos - 3) : pos - 1]
             return bool(_TIME_PREFIX.search(before)) or tail.startswith(("点钟", "点半", "点一刻"))
-        if u == "号":
+        if u in ("号", "日"):
             return True
         if u == "天" and pos >= 2 and simp[pos - 2] in "前头后":
             return False
@@ -950,25 +1022,31 @@ def _unit_follows(simp: str, pos: int, single_char: str | None = None) -> bool:
     return u in _UNITS_2_TO_9
 
 
-def _standalone_or_list(simp: str, s: int, e: int) -> bool:
+def _standalone_or_list(simp: str, prot: list[bool], s: int, e: int) -> bool:
     """整句就是单个数字，或处于逗号/顿号/空格分隔的连续报数列表中（如 '一、二、三'）。"""
     stripped = simp.strip(" \t\n\r,，、。！？!?；;：:")
     if stripped == simp[s:e]:
         return True
     sep = " \t,，、/"
-    # 左侧紧邻（隔分隔符）另一个数字，或右侧紧邻（隔分隔符）另一个数字
+    # 左侧或右侧隔分隔符紧邻另一个未受保护的数字；若分隔符为逗号则不能紧贴在汉字词句首尾（排除"从一升到二，三个月后"）
     j = s - 1
     if j >= 0 and simp[j] in sep:
+        has_comma = False
         while j >= 0 and simp[j] in sep:
+            has_comma = has_comma or (simp[j] in ",，")
             j -= 1
-        if j >= 0 and (simp[j] in _SEQ_DIGITS or simp[j].isdigit()):
-            return True
+        if j >= 0 and not prot[j] and (simp[j] in _SEQ_DIGITS or simp[j].isdigit()):
+            if not has_comma or e == len(simp) or not _is_cjk(simp[e]):
+                return True
     j = e
     if j < len(simp) and simp[j] in sep:
+        has_comma = False
         while j < len(simp) and simp[j] in sep:
+            has_comma = has_comma or (simp[j] in ",，")
             j += 1
-        if j < len(simp) and (simp[j] in _SEQ_DIGITS or simp[j].isdigit()):
-            return True
+        if j < len(simp) and not prot[j] and (simp[j] in _SEQ_DIGITS or simp[j].isdigit()):
+            if not has_comma or s == 0 or not _is_cjk(simp[s - 1]):
+                return True
     return False
 
 
@@ -987,7 +1065,7 @@ def _is_clock_dot(simp: str, num_start: int, dot_pos: int, int_val: int, frac_si
     return False
 
 
-def _convert_num_run(simp: str, orig: str, s: int, e: int) -> str | None:
+def _convert_num_run(simp: str, prot: list[bool], s: int, e: int) -> str | None:
     """将单个无保护的数字串 simp[s:e] 转为阿拉伯数字；不满足语境条件时返回 None（保留原样）。"""
     sub = simp[s:e]
     # 1) 纯数位串（连续报数 / 年份 / 编号 / 电话：如 一二三四五六、二零二六、四零四、零五、八零后）
@@ -996,6 +1074,15 @@ def _convert_num_run(simp: str, orig: str, s: int, e: int) -> str | None:
         if len(sub) >= 3 and std_cnt >= 2:
             return "".join(_SEQ_DIGITS[c] for c in sub)
         if len(sub) == 2 and std_cnt == 2 and ("零" in sub or "〇" in sub):
+            return "".join(_SEQ_DIGITS[c] for c in sub)
+        if (
+            len(sub) == 2
+            and std_cnt == 2
+            and s >= 2
+            and simp[s - 1] in _COLLOQ_SHORTHAND_UNITS
+            and (simp[s - 2] in _NUM_CHARS or simp[s - 2].isdigit())
+            and (e == len(simp) or not _is_cjk(simp[e]) or simp[e] in "的了呢吧啊呀左右高上下多")
+        ):
             return "".join(_SEQ_DIGITS[c] for c in sub)
 
     # 2) 含十/百/千/万/亿的复合位值数，或单字数
@@ -1013,20 +1100,22 @@ def _convert_num_run(simp: str, orig: str, s: int, e: int) -> str | None:
     if prev == "第" and ch not in ("两", "零", "〇"):
         return str(val)
     if prev in ("点", "點") and s >= 2 and (simp[s - 2] in _NUM_CHARS or simp[s - 2].isdigit()):
+        if e < len(simp) and simp[e] == "刻":
+            return None
         return str(val)
     if ch == "十":
-        if _unit_follows(simp, e, None) or _standalone_or_list(simp, s, e):
+        if _unit_follows(simp, e, None) or _standalone_or_list(simp, prot, s, e):
             return "10"
         return None
-    if _unit_follows(simp, e, ch) or _standalone_or_list(simp, s, e):
+    if _unit_follows(simp, e, ch) or _standalone_or_list(simp, prot, s, e):
         return str(val)
-    # 口语单位简写尾数：三块五 -> 3块5，一米八 -> 1米8
+    # 口语单位简写尾数：三块五 -> 3块5，一米八 -> 1米8（排除"三块五花肉"等后接实词的情形）
     if (
         prev in _COLLOQ_SHORTHAND_UNITS
         and ch in "一二三四五六七八九"
         and s >= 2
         and (simp[s - 2] in _NUM_CHARS or simp[s - 2].isdigit())
-        and (e == len(simp) or not _is_cjk(simp[e]))
+        and (e == len(simp) or not _is_cjk(simp[e]) or simp[e] in "的了呢吧啊呀左右高上下多")
     ):
         return str(val)
     return None
@@ -1057,7 +1146,7 @@ def convert_chinese_numerals(text: str, protected_spans: list[tuple[int, int]] |
         # 1. 百分比：百分之<整数或小数> -> <num>%
         if simp.startswith("百分之", i) and not any(prot[i : i + 3]):
             ns = i + 3
-            if simp.startswith("百", ns) and (ns + 1 == n or simp[ns + 1] not in _NUM_CHARS):
+            if simp.startswith("百", ns) and (ns + 1 == n or prot[ns + 1] or simp[ns + 1] not in _NUM_CHARS):
                 out.append("100%")
                 i = ns + 1
                 continue
@@ -1077,23 +1166,54 @@ def convert_chinese_numerals(text: str, protected_spans: list[tuple[int, int]] |
                     i = ne
                     continue
 
-        # 2. 小数或普通数字段
+        # 2. 多段点号序列（版本号/IPv4：零点三点一 -> 0.3.1，三点十二点一 -> 3.12.1）、小数或普通数字段
         if simp[i] in _NUM_CHARS or simp[i] == "幺":
             ne = match_num_end(i)
             if ne > i:
-                # 检查是否为小数 `<int>点<digits>`
                 if ne + 1 < n and not prot[ne] and simp[ne] == "点":
+                    # 先尝试多段点号序列（至少两个"点"，如 0.3.1 / 3.12.1 / 192.168.0.1）
+                    segs = [simp[i:ne]]
+                    cur_e = ne
+                    while cur_e + 1 < n and not prot[cur_e] and simp[cur_e] == "点":
+                        nxt_e = match_num_end(cur_e + 1)
+                        if nxt_e == cur_e + 1:
+                            break
+                        segs.append(simp[cur_e + 1 : nxt_e])
+                        cur_e = nxt_e
+                    if len(segs) >= 3 and not (cur_e < n and simp[cur_e] in "点钟半刻整"):
+                        parsed_segs: list[str] = []
+                        for idx_s, seg in enumerate(segs):
+                            if "幺" in seg or (idx_s > 0 and ("两" in seg or "兩" in seg)):
+                                break
+                            if all(c in _SEQ_DIGITS for c in seg):
+                                parsed_segs.append("".join(_SEQ_DIGITS[c] for c in seg))
+                            else:
+                                pv = _parse_place_value(seg)
+                                if pv is None:
+                                    break
+                                parsed_segs.append(str(pv))
+                        if len(parsed_segs) == len(segs):
+                            out.append(".".join(parsed_segs))
+                            i = cur_e
+                            continue
+
+                    # 单点小数 `<int>点<digits>`
                     iv = _parse_place_value(simp[i:ne])
                     if iv is not None:
                         fe = match_num_end(ne + 1, seq_only=True)
                         fsub = simp[ne + 1 : fe]
-                        if fsub and "幺" not in fsub and not _is_clock_dot(simp, i, ne, iv, fsub, fe):
+                        if (
+                            fsub
+                            and "幺" not in fsub
+                            and not (fe < n and simp[fe] == "点")
+                            and not _is_clock_dot(simp, i, ne, iv, fsub, fe)
+                        ):
                             fdigits = "".join(_SEQ_DIGITS[c] for c in fsub)
                             out.append(f"{iv}.{fdigits}")
                             i = fe
                             continue
 
-                conv = _convert_num_run(simp, text, i, ne)
+                conv = _convert_num_run(simp, prot, i, ne)
                 if conv is not None:
                     out.append(conv)
                     i = ne
@@ -1110,6 +1230,12 @@ def convert_chinese_numerals(text: str, protected_spans: list[tuple[int, int]] |
 
 
 # ================================================================ 4. 统一输出格式化（format_output）
+
+
+# 繁简共用字（OpenCC 一对多或异体合并字）：当术语中其余汉字为繁体时，不应因含此类字而判定为简体并改写
+_TRAD_SHARED_CHARS = frozenset("台里后系余范谷舍卷云松板表面只杰恒占账")
+# 台湾常用"台"字头专有名词：用户显式写入术语表时保留原写法，不强改为"臺"
+_TW_TAI_TERMS = frozenset({"台北", "台中", "台南", "台大", "台塑", "台泥", "台新", "台啤", "台西"})
 
 
 def format_output(
@@ -1130,10 +1256,15 @@ def format_output(
     if chinese_script in ("simplified", "traditional"):
         if not spans:
             return convert_chinese_script(text, chinese_script)
-        # 若用户在术语表里显式写了繁体专有名词（如"台積電"而非"臺積電"），在目标同为繁体时保留其原字形；
-        # 若术语本身写的是简体（如"词表"）而目标是繁体，则正常转为"詞表"。
+        # 若用户在术语表里显式写了繁体专有名词（如"台積電""台北""啓德機場"）或同简字形映射（如"臺北 -> 台北"），
+        # 在目标同为繁体时保留其原字形；若术语本身写的是简体（如"词表"）而目标是繁体，则正常转为"詞表"。
         s2t_c = _zh_tables()["s2t_c"]
         t2s_c = _zh_tables()["t2s_c"]
+        explicit_variants = {
+            right
+            for src, right, exp in _parse_glossary(glossary or [])
+            if exp and any(_is_cjk(c) for c in right) and _to_simplified_chars(src) == _to_simplified_chars(right)
+        }
         out: list[str] = []
         last = 0
         for s, e in sorted(spans):
@@ -1141,10 +1272,15 @@ def format_output(
                 continue
             out.append(convert_chinese_script(text[last:s], chinese_script))
             seg = text[s:e]
-            if chinese_script == "traditional" and any(c in t2s_c for c in seg) and not any(
-                c in s2t_c and c not in ("台", "里", "后", "系", "余", "范", "谷", "舍", "卷", "云", "松", "板", "表", "面", "只")
-                for c in seg
-            ):
+            keep_trad = chinese_script == "traditional" and (
+                seg in explicit_variants
+                or seg in _TW_TAI_TERMS
+                or (
+                    any(c in t2s_c for c in seg)
+                    and not any(c in s2t_c and c not in t2s_c and c not in _TRAD_SHARED_CHARS for c in seg)
+                )
+            )
+            if keep_trad:
                 out.append(seg)
             else:
                 out.append(convert_chinese_script(seg, chinese_script))

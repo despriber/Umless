@@ -1,0 +1,16 @@
+{
+  "name": "glossary_traditional_variants_and_alias",
+  "input": "我们在台北和启德机场测试雨音十别，磁表以及维斯 code 都正常，为 chat 场景买 SQL 教程。",
+  "glossary": [
+    "台北",
+    "啓德機場",
+    "語音識別",
+    "詞表 -> 術語表",
+    "VS Code",
+    "WeChat",
+    "MySQL"
+  ],
+  "chinese_script": "traditional",
+  "arabic_numerals": false,
+  "expected": "我們在台北和啓德機場測試語音識別，術語表以及VS Code 都正常，為 chat 場景買 SQL 教程。"
+}

@@ -87,7 +87,7 @@ def test_polish_format_config_defaults_and_resilience(tmp_path):
     assert reloaded.polish.arabic_numerals is False
 
 
-def test_api_and_mock_polish_validation_and_parity():
+def test_api_and_mock_polish_validation_and_parity(tmp_path):
     api = Api()
     try:
         mock = MockApi()
@@ -105,6 +105,14 @@ def test_api_and_mock_polish_validation_and_parity():
             ):
                 with pytest.raises(ValueError):
                     target.save_settings(bad)
+
+        # 验证落盘到 config.toml 并能由新进程重新加载
+        toml_text = (tmp_path / "config.toml").read_text(encoding="utf-8")
+        assert 'chinese_script = "traditional"' in toml_text
+        assert "arabic_numerals = true" in toml_text
+        reloaded = config.load()
+        assert reloaded.polish.chinese_script == "traditional"
+        assert reloaded.polish.arabic_numerals is True
     finally:
         api._close()
 
@@ -151,7 +159,18 @@ def test_simplified_chinese_conversion_from_tw_and_hk_variants():
         ("下午三点零五分开始，大约十分钟结束", "下午3点05分开始，大约10分钟结束"),
         ("一、二、三，开始测试", "1、2、3，开始测试"),
         ("早餐花了三块五，身高一米八，月薪一万二", "早餐花了3块5，身高1米8，月薪12000"),
+        ("身高一米七五左右，买了三块五花肉", "身高1米75左右，买了3块五花肉"),
         ("八零后和零零后都在用", "80后和00后都在用"),
+        # 版本号、多点序列与 IPv4
+        ("当前版本是零点三点一，下个版本零点四点零", "当前版本是0.3.1，下个版本0.4.0"),
+        ("Python 三点十二点一和 Ubuntu 二十四点零四点一", "Python 3.12.1和 Ubuntu 24.04.1"),
+        ("本机一二七点零点零点一，网关一九二点一六八点零点一", "本机127.0.0.1，网关192.168.0.1"),
+        # 大数、口语简写、百分比与复合数碰撞修复
+        ("总预算两亿五千万，一亿零一万备用，三万五千八百已付", "总预算250000000，100010000备用，35800已付"),
+        ("先付十二万五，尾款一万一，再加三千二百五，一亿零五百", "先付125000，尾款11000，再加3250，100000500"),
+        ("转化率从百分之一涨到百分之一点五，最终百分之一百一定达标", "转化率从1%涨到1.5%，最终100%一定达标"),
+        ("五月一日到十月一日共二十一个人，按了二十一下，水烧到一百度", "5月1日到10月1日共21个人，按了21下，水烧到100度"),
+        ("下午一点一刻在二十字以内回复，耗电一度电", "下午1点一刻在20字以内回复，耗电1度电"),
     ],
 )
 def test_arabic_numerals_conversions(src, expected):
@@ -167,9 +186,12 @@ def test_arabic_numerals_conversions(src, expected):
         "一模一样的设计，不要三心二意，也别搞得五花八门、乱七八糟。",
         "千方百计做到万无一失，百里挑一的方案，千万不要大意。",
         "下周三或星期五开会，大年初一放假，正月和腊月最忙。",
-        "大概两三天能好，挑三四个重点、五六十条数据，三五天后再看一看、试一试。",
+        "大概两三天能好，挑三四个重点、五六十条数据、十几二十个样本，三五天后再看一看、试一试、想一想。",
         "第一时间同步给第三方，我一个人晚一点再进一步优化一部分代码，十分感谢。",
         "他八成是忘了，零零散散记了一些，我们一一对应核查。",
+        "其中三分之一到四分之三的样本属于千分之五的异常，这也是原因之一。",
+        "股价一度暴跌，他一本正经地一个个检查下一个模块，年复一年，绝不胡说八道。",
+        "版本号从一升到二，一点一点积累，在十字路口用百度查长三角地图，万分感谢。",
     ],
 )
 def test_arabic_numerals_never_corrupts_idioms_and_fixed_words(unchanged):
@@ -197,17 +219,21 @@ def test_glossary_terms_protected_from_numeral_conversion():
         # 英文近音拼写误识
         ("今天用 CLOUD COD 和 get hub 调 kubernetis", ["Claude Code", "GitHub", "Kubernetes"],
          "今天用 Claude Code 和 GitHub 调 Kubernetes"),
-        # 中英混杂谐音音译
-        ("用派 torch 和迪普 seek 跑模型，再用克劳德 code 改脚本", ["PyTorch", "DeepSeek", "Claude Code"],
-         "用PyTorch 和DeepSeek 跑模型，再用Claude Code 改脚本"),
+        # 中英混杂谐音音译（含 V->维/威 与繁体输入）
+        ("用派 torch 和迪普 seek 跑模型，再用克劳德 code 和维斯 code 改脚本",
+         ["PyTorch", "DeepSeek", "Claude Code", "VS Code"],
+         "用PyTorch 和DeepSeek 跑模型，再用Claude Code 和VS Code 改脚本"),
+        ("用維斯 code 和麥 SQL 寫泰普 script", ["VS Code", "MySQL", "TypeScript"],
+         "用VS Code 和MySQL 寫TypeScript"),
         # 中文同音与平翘舌/前后鼻音/鼻边音近音
         ("磁表和尺表的纠错，还有题示词、提示尺、通意千问、密等性、路棒性、努棒性",
          ["词表", "提示词", "通义千问", "幂等性", "鲁棒性"],
          "词表和词表的纠错，还有提示词、提示词、通义千问、幂等性、鲁棒性、鲁棒性"),
         # 繁体术语在简体识别下触发并保留用户偏好的繁体字形（台積電 vs 臺積電）
         ("台机店和磁表都已经加进去了", ["台積電", "詞表"], "台積電和詞表都已经加进去了"),
-        # 显式映射语法
-        ("把克劳德和威信接口连起来", ["克劳德 -> Claude", "威信 => 微信"], "把Claude和微信接口连起来"),
+        # 显式映射语法（含源词同音/近音纠错）
+        ("把克劳德和威信接口连起来，再改磁表和尺表", ["克劳德 -> Claude", "威信 => 微信", "詞表 -> 術語表"],
+         "把Claude和微信接口连起来，再改術語表和術語表"),
     ],
 )
 def test_glossary_high_recall_triggers(src, glossary, expected):
@@ -216,10 +242,38 @@ def test_glossary_high_recall_triggers(src, glossary, expected):
     assert textfix.apply_glossary(out, glossary) == expected
 
 
+def test_traditional_glossary_variants_preserved_in_format_output():
+    # 台湾常用"台"字词、港式繁体字形与显式同简异体映射在繁体输出下均保留用户原写法
+    out = textfix.format_output(
+        "我们在台北和台大测试雨音十别，去启德机场和大众银行，放在抽屉里，磁表和 chat gpt 都正常。",
+        glossary=["台北", "台大", "語音識別", "啓德機場", "大衆銀行", "抽屜裏", "詞表 -> 術語表", "ChatGPT"],
+        chinese_script="traditional",
+        arabic_numerals=True,
+    )
+    assert out == "我們在台北和台大測試語音識別，去啓德機場和大衆銀行，放在抽屜裏，術語表和 ChatGPT 都正常。"
+    assert (
+        textfix.format_output(
+            out,
+            glossary=["台北", "台大", "語音識別", "啓德機場", "大衆銀行", "抽屜裏", "詞表 -> 術語表", "ChatGPT"],
+            chinese_script="traditional",
+            arabic_numerals=True,
+        )
+        == out
+    )
+    # 显式异体映射：如用户偏好"台北"而非"臺北"
+    assert (
+        textfix.format_output("明天去臺北出差，准备三个方案", glossary=["臺北 -> 台北"], chinese_script="traditional", arabic_numerals=True)
+        == "明天去台北出差，準備3個方案"
+    )
+
+
 def test_glossary_avoids_false_positives():
-    # 英文正常复数/派生词和无关短语不应被强改；中文高频动词+英文名词不应误判为音译前缀
-    text = "We saw two pythons, get her some water, 看 code 和跑 torch 脚本，这是事实，全力以赴试试。"
-    glossary = ["Python", "GitHub", "Claude Code", "PyTorch", "浙师", "时事", "权立"]
+    # 英文正常复数/派生词和无关短语不应被强改；中文高频动词/虚词/量词+英文名词不应误判为音译前缀
+    text = (
+        "We saw two pythons, get her some water, 看 code 和跑 torch 脚本，"
+        "为 chat 场景设计提示词，买 SQL 教程，改一行 code，这是事实，全力以赴试试。"
+    )
+    glossary = ["Python", "GitHub", "Claude Code", "PyTorch", "WeChat", "MySQL", "VS Code", "浙师", "时事", "权立"]
     assert textfix.apply_glossary(text, glossary) == text
 
 

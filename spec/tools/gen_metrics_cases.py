@@ -532,6 +532,11 @@ OUTPUT_CASES = [
     ("glossary_no_false_positive_common_words", "这是事实，我们全力以赴试试看，不是公式问题。", ["浙师", "权立", "时事", "攻势"], "auto", False),
     ("glossary_explicit_alias", "今天把克劳德和派森环境配好了。", ["克劳德 -> Claude", "派森 => Python"], "auto", False),
     ("combined_traditional_numerals_glossary", "嗯，我在 get hub 下载了三个模型，磁表准确率百分之九十五点六，台积电也在用。", ["GitHub", "詞表", "台積電"], "traditional", True),
+    ("numerals_versions_and_ip", "当前版本是零点三点一，Python 三点十二点一，本机地址一二七点零点零点一。", [], "auto", True),
+    ("numerals_large_and_shorthand", "总预算两亿五千万，先拨十二万五，设备三千二百五，共二十一个人，五月一日交付。", [], "auto", True),
+    ("numerals_fractions_and_idioms", "其中三分之一通过率是百分之一百，股价一度波动，他一本正经地一个个核对下一个模块，不胡说八道。", [], "auto", True),
+    ("glossary_traditional_variants_and_alias", "我们在台北和启德机场测试雨音十别，磁表以及维斯 code 都正常，为 chat 场景买 SQL 教程。",
+     ["台北", "啓德機場", "語音識別", "詞表 -> 術語表", "VS Code", "WeChat", "MySQL"], "traditional", False),
 ]
 
 
